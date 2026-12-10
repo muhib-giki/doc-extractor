@@ -1,0 +1,10 @@
+BillNo,Vendor,BillDate,DueDate,Currency,Category,LineDescription,LineAmount
+2026-1147,Apex Legal Consulting,2026-11-28,2026-12-28,USD,,Contract review - services agreement (3.5 hrs),1225.00
+2026-1147,Apex Legal Consulting,2026-11-28,2026-12-28,USD,,Trademark filing advisory (1.0 hr),350.00
+INV-99213,CloudHost Services Inc.,2026-12-01,2026-12-16,USD,,Managed hosting - Business plan (Dec 2026),249.00
+INV-99213,CloudHost Services Inc.,2026-12-01,2026-12-16,USD,,Additional storage 500GB,45.00
+INV-99213,CloudHost Services Inc.,2026-12-01,2026-12-16,USD,,SSL certificate - wildcard (annual),120.00
+NW-2026-0481,Northwind Office Supplies,2026-11-15,2026-12-15,USD,,"Printer paper, case (10 reams)",170.00
+NW-2026-0481,Northwind Office Supplies,2026-11-15,2026-12-15,USD,,"Ink cartridges, black",168.00
+NW-2026-0481,Northwind Office Supplies,2026-11-15,2026-12-15,USD,,Standing desk organizer,119.98
+NW-2026-0481,Northwind Office Supplies,2026-11-15,2026-12-15,USD,,Sales Tax,34.35
