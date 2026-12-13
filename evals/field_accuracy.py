@@ -1,10 +1,10 @@
 import json
 from decimal import Decimal, InvalidOperation
-from extract_text import extract_text
-from extractor import extract_invoice
+from doc_extractor.documents import extract_text
+from doc_extractor.engine import extract_invoice
 
 SCALAR_FIELDS = ["vendor_name", "invoice_number", "invoice_date",
-                 "due_date", "currency", "subtotal", "tax", "total",]
+                 "due_date", "currency", "subtotal", "tax", "total"]
 
 
 def values_match(expected, actual) -> bool:
@@ -17,7 +17,7 @@ def values_match(expected, actual) -> bool:
         return Decimal(str(expected)) == Decimal(str(actual))
     except InvalidOperation:
         pass
-    # dates/text
+    # dates / text
     return str(expected).strip().lower() == str(actual).strip().lower()
 
 
@@ -25,10 +25,9 @@ def evaluate(ground_truth: dict) -> None:
     correct = {f: 0 for f in SCALAR_FIELDS}
     total = {f: 0 for f in SCALAR_FIELDS}
     line_count_correct = 0
-    # print(f"ground_truth: {ground_truth}")
 
     for filename, expected in ground_truth.items():
-        text = extract_text(f"sample_invoices/{filename}")
+        text = extract_text(f"data/samples/{filename}")
         bill = extract_invoice(text)
         for f in SCALAR_FIELDS:
             exp = expected.get(f)
@@ -37,8 +36,7 @@ def evaluate(ground_truth: dict) -> None:
             if values_match(exp, act):
                 correct[f] += 1
             else:
-                print(
-                    f"  MISMATCH  {filename}  {f}: expected={exp!r}  got={act!r}")
+                print(f"  MISMATCH  {filename}  {f}: expected={exp!r}  got={act!r}")
 
         if len(bill.line_items) == expected.get("line_item_count"):
             line_count_correct += 1
@@ -52,7 +50,6 @@ def evaluate(ground_truth: dict) -> None:
 
 
 if __name__ == "__main__":
-    with open("ground_truth.json", encoding="utf-8") as f:
+    with open("data/ground_truth/invoices.json", encoding="utf-8") as f:
         gt = json.load(f)
-
     evaluate(gt)
