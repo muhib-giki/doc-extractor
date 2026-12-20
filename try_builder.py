@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from doc_extractor.spec import ExtractionSpec, FieldSpec
 from doc_extractor.schema import build_model
 from doc_extractor.engine import extract
+from doc_extractor.spec_generator import generate_spec
 
 # 1) Describe what we want to extract. This is pure data — all from spec.py.
 resume_spec = ExtractionSpec(
@@ -60,15 +61,23 @@ resume_spec = ExtractionSpec(
 
 # 7) The general engine — a REAL extraction on a non-invoice document.
 #    (Makes one Groq API call.)
-resume_text = """
-Sarah Chen
-Senior Software Engineer
 
-Experience: 8 years building web applications.
-Skills: Python, React, AWS, PostgreSQL
-"""
+# resume_text = """
+# Sarah Chen
+# Senior Software Engineer
 
-print("\n=== Real extraction with the general engine ===")
-result = extract(resume_spec, resume_text)
-print(result)
-print(result.model_dump())
+# Experience: 8 years building web applications.
+# Skills: Python, React, AWS, PostgreSQL
+# """
+
+# print("\n=== Real extraction with the general engine ===")
+# result = extract(resume_spec, resume_text)
+# print(result)
+# print(result.model_dump())
+
+print("\n=== Generate a spec from plain English ===")
+proposed = generate_spec(
+    "From resumes, get the candidate's name, their years of experience, where does he live"
+    "and their skills."
+)
+print(proposed.model_dump_json(indent=2))
