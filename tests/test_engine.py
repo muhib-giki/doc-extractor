@@ -1,15 +1,30 @@
 from decimal import Decimal
 import pytest
-from doc_extractor.engine import extract_invoice
+from pydantic import BaseModel
+from doc_extractor.engine import complete_structured
 
-GOOD = '{"vendor_name": "Acme", "line_items": [{"description": "x", "amount": "10"}], "total": "10"}'
-BAD = '{"vendor_name": "Acme"}'  # missing required line_items and total -> ValidationError
+
+# A tiny throwaway model, just to exercise the loop — nothing invoice-specific.
+class _Thing(BaseModel):
+    name: str
+    total: Decimal
+
+
+GOOD = '{"name": "Acme", "total": "10"}'
+BAD = '{"name": "Acme"}'   # missing required "total" -> ValidationError
+
+# One shared messages list. complete_structured must NOT mutate it (it rebinds
+# with messages = messages + [...]), so reusing it across tests is safe.
+MESSAGES = [
+    {"role": "system", "content": "test"},
+    {"role": "user", "content": "test"},
+]
 
 
 def test_succeeds_on_first_try():
-    bill = extract_invoice("any text", call_model=lambda messages: GOOD)
-    assert bill.vendor_name == "Acme"
-    assert bill.total == Decimal("10")
+    obj = complete_structured(MESSAGES, _Thing, call_model=lambda messages: GOOD)
+    assert obj.name == "Acme"
+    assert obj.total == Decimal("10")
 
 
 def test_self_corrects_on_retry():
@@ -19,9 +34,9 @@ def test_self_corrects_on_retry():
         calls["n"] += 1
         return BAD if calls["n"] == 1 else GOOD   # bad first, good second
 
-    bill = extract_invoice("any text", call_model=fake)
+    obj = complete_structured(MESSAGES, _Thing, call_model=fake)
     assert calls["n"] == 2            # it DID retry once
-    assert bill.vendor_name == "Acme"
+    assert obj.name == "Acme"
 
 
 def test_raises_after_max_attempts():
@@ -29,4 +44,4 @@ def test_raises_after_max_attempts():
         return BAD
 
     with pytest.raises(RuntimeError):   # never fixes -> fails loudly
-        extract_invoice("any text", call_model=always_bad)
+        complete_structured(MESSAGES, _Thing, call_model=always_bad)
