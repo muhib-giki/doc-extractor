@@ -22,15 +22,51 @@ client = OpenAI(
 MODEL = "qwen/qwen3.8-27b"
 
 
+def _get_context_window(model_id: str, default: int = 8192) -> int:
+    """Ask the provider for the model's context window; fall back if it isn't exposed."""
+    try:
+        info = client.models.retrieve(model_id)
+        extra = getattr(info, "model_extra", None) or {}
+        return getattr(info, "context_window", None) or extra.get("context_window") or default
+    except Exception:
+        return default
+
+
+CONTEXT_WINDOW = _get_context_window(MODEL)                      # discovered, not guessed
+MAX_OUTPUT_TOKENS = 1000                                         # our choice (also the free-tier per-minute ceiling)
+INPUT_TOKEN_BUDGET = CONTEXT_WINDOW - MAX_OUTPUT_TOKENS - 500    # leave headroom
+
+
+def _estimate_tokens(text: str) -> int:
+    """Rough gauge: ~4 characters per token. An estimate, not an exact count."""
+    return len(text) // 4
+
+
 def _call_model(messages: list[dict]) -> str:
+    # Guard 1 — input too large for the context window: fail fast, don't even call.
+    input_tokens = sum(_estimate_tokens(m["content"]) for m in messages)
+    if input_tokens > INPUT_TOKEN_BUDGET:
+        raise ValueError(
+            f"Input is ~{input_tokens} tokens, over the {INPUT_TOKEN_BUDGET} budget. "
+            f"The document is too large for one call — split it, or use a larger-context model."
+        )
+
     response = client.chat.completions.create(
         model=MODEL,
         temperature=0,
-        max_tokens=1000,
+        max_tokens=MAX_OUTPUT_TOKENS,
         response_format={"type": "json_object"},
         messages=messages,
     )
-    return response.choices[0].message.content
+    choice = response.choices[0]
+
+    # Guard 2 — output hit the cap and was cut off: the JSON is incomplete, don't retry it.
+    if choice.finish_reason == "length":
+        raise RuntimeError(
+            f"Model output was truncated at the {MAX_OUTPUT_TOKENS}-token cap. "
+            f"The result needs more room — raise MAX_OUTPUT_TOKENS (paid tier) or extract fewer fields at once."
+        )
+    return choice.message.content
 
 
 def complete_structured(messages: list[dict], model: type[M], call_model=_call_model) -> M:

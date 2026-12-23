@@ -1,5 +1,6 @@
 from enum import Enum
 from pydantic import BaseModel, field_validator, model_validator
+from pathlib import Path
 
 
 class FieldType(str, Enum):
@@ -61,3 +62,13 @@ class ExtractionSpec(BaseModel):
         if duplicates:
             raise ValueError(f"duplicate field names: {duplicates}")
         return v
+
+
+def save_spec(spec: ExtractionSpec, path: str) -> None:
+    """Write a spec to a JSON file (generate once, reuse forever)."""
+    Path(path).write_text(spec.model_dump_json(indent=2), encoding="utf-8")
+
+
+def load_spec(path: str) -> ExtractionSpec:
+    """Load and validate a spec from a JSON file."""
+    return ExtractionSpec.model_validate_json(Path(path).read_text(encoding="utf-8"))

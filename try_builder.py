@@ -1,83 +1,52 @@
-# try_builder.py — a scratch script to watch the spec -> model machinery work.
-# Run from the project root:  python try_builder.py
+# import glob
+# from doc_extractor.spec_generator import generate_spec
+# from doc_extractor.pipeline import extract_documents
+# from doc_extractor.export import write_csv, write_json
 
-from pydantic import ValidationError
+# # One spec, generated once, reused for the whole batch.
+# spec = generate_spec(
+#     "From an invoice, get the vendor name, invoice number, invoice date, and total amount."
+# )
 
-from doc_extractor.spec import ExtractionSpec, FieldSpec
-from doc_extractor.schema import build_model
-from doc_extractor.engine import extract
+# paths = sorted(glob.glob("data/samples/*.pdf"))     # the batch of documents
+# results = extract_documents(spec, paths)            # survives any per-doc failure
+
+# ok = [r for r in results if r.ok]
+# failed = [r for r in results if not r.ok]
+
+# print(f"\n{len(ok)} succeeded, {len(failed)} failed")
+# for r in failed:
+#     print(f"  FAILED {r.path}: {r.error}")
+
+# write_csv([r.data for r in ok], spec, "output.csv")
+# write_json([r.data for r in ok], "output.json")
+# print("Wrote output.csv and output.json")
+
+import glob
+from doc_extractor.documents import extract_text
 from doc_extractor.spec_generator import generate_spec
+from doc_extractor.engine import extract
+from doc_extractor.export import write_csv, write_json
 
-# 1) Describe what we want to extract. This is pure data — all from spec.py.
-resume_spec = ExtractionSpec(
-    name="resume",
-    description="Key facts from a candidate's resume.",
-    fields=[
-        FieldSpec(name="candidate_name", type="string",
-                  description="full name of the applicant"),
-        FieldSpec(name="years_experience", type="number", required=False,
-                  description="total years of professional experience"),
-        FieldSpec(name="skills", type="list", item_type="string", required=False,
-                  description="technical skills listed"),
-    ],
+# 1. read the uploaded W-2
+path = glob.glob("data/w2_samples/*.pdf")[0]
+text = extract_text(path)
+
+# 2. generate the spec from a plain-English ask + the actual document
+spec = generate_spec(
+    "I process W-2 forms. Extract the key fields a bookkeeper needs: "
+    "the employee and employer identity, and the wage and tax amounts.",
+    document_text=text,
 )
+print("=== generated spec ===")
+print(spec.model_dump_json(indent=2))
 
-# # 2) Build a real Pydantic model class from that spec. This is schema.py's job.
-# Resume = build_model(resume_spec)
-# # 3) Look at what got built — the fields of the class nobody hand-wrote.
-# print("=== Generated model:", Resume.__name__, "===")
-# for name, info in Resume.model_fields.items():
-#     print(f"  {name:18} type={info.annotation}  required={info.is_required()}")
+# 3. extract using that generated spec
+result = extract(spec, text)
+print("\n=== extracted data ===")
+print(result.model_dump())
 
-# # 4) Feed it GOOD data — exactly what the LLM would hand back: a JSON string.
-# print("\n=== Valid data ===")
-# good_json = '''
-# {
-#   "candidate_name": "Sarah Chen",
-#   "years_experience": 8,
-#   "skills": ["Python", "React", "AWS"]
-# }
-# '''
-# candidate = Resume.model_validate_json(good_json)
-# print(candidate)
-# print("years_experience came back as a", type(
-#     candidate.years_experience).__name__)
-
-# # 5) Feed it BAD data — a required field missing — and watch validation fire.
-# print("\n=== Invalid data (missing required candidate_name) ===")
-# try:
-#     Resume.model_validate_json('{"years_experience": 8}')
-# except ValidationError as e:
-#     print("Rejected, as expected:")
-#     print(e)
-
-# # 6) Try to build a BAD spec — watch spec.py's own validator reject it.
-# print("\n=== Invalid spec (field name with a space) ===")
-# try:
-#     FieldSpec(name="years experience", type="number")
-# except ValidationError as e:
-#     print("Spec rejected, as expected:")
-#     print(e)
-
-# 7) The general engine — a REAL extraction on a non-invoice document.
-#    (Makes one Groq API call.)
-
-# resume_text = """
-# Sarah Chen
-# Senior Software Engineer
-
-# Experience: 8 years building web applications.
-# Skills: Python, React, AWS, PostgreSQL
-# """
-
-# print("\n=== Real extraction with the general engine ===")
-# result = extract(resume_spec, resume_text)
-# print(result)
-# print(result.model_dump())
-
-print("\n=== Generate a spec from plain English ===")
-proposed = generate_spec(
-    "From resumes, get the candidate's name, their years of experience, where does he live"
-    "and their skills."
-)
-print(proposed.model_dump_json(indent=2))
+# 4. write the files
+write_csv([result], spec, "w2_output.csv")
+write_json([result], "w2_output.json")
+print("\nWrote w2_output.csv and w2_output.json")
