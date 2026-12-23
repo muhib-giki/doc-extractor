@@ -1,11 +1,19 @@
 from pydantic import BaseModel
 from fastapi import FastAPI, UploadFile, File, Form
+from fastapi.middleware.cors import CORSMiddleware
 from doc_extractor.documents import extract_text_from_bytes
 from doc_extractor.spec_generator import generate_spec
 from doc_extractor.spec import ExtractionSpec
 from doc_extractor.engine import extract
 
 app = FastAPI(title="Document Extraction API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],  # the Vite dev server
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/health")
